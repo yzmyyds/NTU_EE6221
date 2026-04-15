@@ -1,0 +1,207 @@
+\documentclass[a4paper, 12pt, twoside]{article}
+\usepackage{mathptmx}
+\usepackage{enumitem} 
+\usepackage[a4paper, hmarginratio=1:1, headheight=15pt, bottom=3.5cm, footskip=2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{color}
+\usepackage[utf8]{inputenc}  
+\usepackage{cite}  
+\usepackage{booktabs}
+\usepackage{indentfirst}
+\usepackage{fancyhdr}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\pagestyle{fancy}
+\fancyhf{}
+\newcommand{\headerstyle}[1]{{\footnotesize\itshape\color{gray} #1}}
+
+\renewcommand{\sectionmark}[1]{\markboth{\thesection.\ #1}{}} 
+
+\fancyfoot[C]{\headerstyle{\thepage}}
+\fancyhead[L]{\headerstyle{EE6221 CA2}} 
+\fancyhead[RO]{\headerstyle{Yan Ziming}}
+\fancyhead[RE]{\headerstyle{G2507084J}}
+
+\renewcommand{\headrulewidth}{0.2pt} 
+\renewcommand{\headrule}{\hbox to\headwidth{%
+  \color{gray}\leaders\hrule height \headrulewidth\hfill}}
+
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{
+    \fancyhf{}
+    \fancyfoot[C]{\thepage}
+    \renewcommand{\headrulewidth}{0pt}
+}
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \includegraphics[width=10cm]{fig/Nanyang_Technological_University-Logo.wine.png}\par\vspace{1cm}
+    {\scshape\LARGE Nanyang Technological University \par}
+    \vspace{1.5cm}
+    {\huge\bfseries EE6221 Robotics \& Intelligent Sensors\par}
+    \vspace{0.5cm}
+    {\Large Assignment Report\par}
+    \vspace{1.5cm}
+    {\large MSc in Electrical and Electronic Engineering\par}
+    {\large Yan Ziming\par}
+    {\large G2507084J\par}
+    \vfill
+    {\large \today \par}
+    \thispagestyle{empty}
+\end{titlepage}
+
+\tableofcontents
+\thispagestyle{empty} 
+
+\cleardoublepage
+\pagenumbering{arabic}
+\section{Introduction}
+Humanoid robots represent the pinnacle of robotic integration, embodying the ultimate goal of "Embodied AI" by combining complex bipedal locomotion with high-DOF (Degrees of Freedom) dexterous manipulation. Unlike specialized industrial robots, humanoid systems are designed to operate in non-structured, human-centric environments, which necessitates a seamless synergy between sophisticated sensing and real-time reactive control.
+
+In recent years, the field has witnessed a paradigm shift driven by two converging forces. On one hand, commercial entities such as Tesla and Figure AI have accelerated the hardware-software co-design, bringing humanoid prototypes (e.g., Optimus Gen 2) closer to mass production. On the other hand, academic breakthroughs in Foundation Models (VLM/VLA) and Reinforcement Learning (RL) have significantly enhanced the semantic understanding and physical robustness of these systems. 
+
+However, achieving "human-level" performance remains challenging due to the "Control Frequency Gap" and the inherent difficulty in bridging high-level task planning with low-level dynamics. This report conducts a comprehensive review of current state-of-the-art (SOTA) solutions, specifically focusing on the \textbf{Green-VLA} framework for staged cognitive learning and the \textbf{HAIC} model for dynamics-aware physical interaction. By comparing commercial demos with academic research, this report proposes a hierarchical optimal solution that integrates high-level reasoning with low-level physical priors, providing insights into the future trajectory of intelligent humanoid systems.
+
+\section{Review and Comparison of Existing Works}
+The rapid evolution of humanoid robotics is driven by the convergence of high-precision hardware platforms, large-scale reasoning models, and sophisticated control theories.
+
+\subsection{Evolution of Hardware Platforms and Sensors}
+The transition from research-oriented prototypes to consumer-grade generalist platforms is best exemplified by the evolution of Unitree's humanoid line, specifically from the H1 to the G1 model. A quantitative analysis of their specifications reveals a significant trend: minimizing physical inertia while maximizing sensing and actuation density.
+\begin{table}[H]
+\centering
+\caption{Hardware Comparison: Unitree H1 vs. Unitree G1}
+\label{tab:unitree_comparison}
+\begin{spacing}{1.1} 
+\resizebox{\textwidth}{!}{ % 开始缩放，强制匹配页面宽度
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Feature / Specification} & \textbf{Unitree H1} & \textbf{Unitree G1} \\ \midrule
+\textbf{Physical Dimensions} & 1.8m (Height) & 1.32m \\
+\textbf{Weight (with battery)} & $\sim$47 kg - 70 kg & $\sim$35 kg \\
+\textbf{Total Degrees of Freedom} & 19 - 27 DoF & 23 - 43 DoF \\
+\textbf{Knee Peak Torque} & 360 N.m & 120 N.m \\
+\textbf{Max Locomotion Speed} & 3.3 m/s & $>$2.0 m/s \\
+\textbf{Dexterous Manipulation} & Basic Arm & 7-DoF Dex3-1 Force-control Hand \\
+\textbf{Sensing Suite} & 3D LiDAR + Depth Camera & LiDAR + Depth Cam + 4-Mic Array \\
+\textbf{Computing Platform} & Intel Core i5/i7 & NVIDIA Jetson Orin (AI Optimized) \\
+\textbf{Wiring \& Protection} & Partial External Wiring & Full Hollow Internal Wiring \\
+\textbf{Battery Capacity} & 15 Ah (0.864 kWh) & 9 Ah \\ \bottomrule
+\end{tabular}
+} % 结束缩放
+\end{spacing}
+\vspace{0.2cm}
+\small \textit{Note: Data synthesized from Unitree official specifications (2025-2026).}
+\end{table}
+As shown in Table \ref{tab:unitree_comparison}, the G1 represents a paradigm shift in humanoid design. While the H1 was a heavy-duty platform (47-70kg) focused on locomotion speed, the G1 achieves a much lighter frame ($\sim$35kg) without compromising structural integrity. From an electronic engineering perspective, the G1's integration of \textbf{dual encoders} and \textbf{full hollow internal wiring} is a critical advancement. This design reduces electromagnetic interference (EMI) and protects sensitive signal lines during high-frequency joint movements, which is essential for maintaining the data integrity required by dynamics-aware models like HAIC.
+
+Furthermore, the expansion of Degrees of Freedom (DoF) from 19 in the H1 to up to 43 in the G1—specifically the addition of the \textbf{Dex3-1 force-control dexterous hands}—transforms the robot from a simple bipedal walker into a versatile manipulator. The inclusion of multi-point tactile arrays and a 4-microphone array provides the multimodal sensing "ports" necessary for models like Green-VLA to interact with the environment via touch and natural language.
+
+Ultimately, this hardware evolution serves as the "physical substrate" for intelligent control. The increased torque density (e.g., 120N.m in G1's knee) and the transition to high-performance edge computing (NVIDIA Jetson Orin) ensure that the robot has the "muscle" and "reflexes" to execute the complex, long-horizon tasks planned by high-level AI architectures.
+\subsection{Recent Research Works: Brain and Brawn}
+The following two recent works represent the cutting edge of "Cognition" and "Agile Execution" respectively.
+\subsubsection{Green-VLA: Cognitive Reasoning via Staged Curriculum Learning}
+\textbf{Green-VLA} \cite{greenvla} represents the cognitive "Brain" of the humanoid system. Its implementation principle is rooted in a \textbf{Five-Stage Curriculum Training} pipeline that progressively aligns multimodal perception with robotic actuation.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{fig/greenvla_demo.png}
+    \caption{"Organize Messy Desk" Demo}
+    \label{fig:greenvla}
+\end{figure}
+\begin{itemize}
+    \item \textbf{Implementation Principle:} 
+    Unlike traditional E2E models, Green-VLA leverages a large-scale Vision-Language Model (VLM) backbone. The key technical contribution is the \textbf{Hierarchical Action Representation}. It discretizes continuous robot joint angles into semantic "action tokens." By utilizing a staged fine-tuning approach—starting from general vision-language alignment (L0-L1), moving to multi-robot pre-training (R0), and finally to hardware-specific RL alignment (R2)—the model internalizes the causal relationship between a linguistic command (e.g., ``organize the desk'') and the necessary joint trajectories.
+    
+    \item \textbf{Performance in Demonstrations:} 
+    In the "Organize Messy Desk" demo, Green-VLA exhibited superior \textit{long-horizon task decomposition}. It does not merely react to visual stimuli; it maintains a functional memory of the task goal. As shown in Figure \ref{fig:greenvla}, the robot successfully identifies OOD (Out-of-Distribution) objects and adapts its grasping strategy in real-time without manual recalibration.
+\end{itemize}
+
+\subsubsection{HAIC: Agile Control via Dynamics-Aware World Models}
+While Green-VLA manages "what to do," \textbf{HAIC} \cite{haic} functions as the "Nervous System," ensuring that the planned actions adhere to the laws of physics during complex interactions.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{fig/haic_demo.png}
+    \caption{HAIC Demo}
+    \label{fig:haic}
+\end{figure}
+\begin{itemize}
+    \item \textbf{Implementation Principle:} 
+    The core of HAIC is the \textbf{Dynamics-Aware World Model (DWM)}. It operates in the \textit{latent space} to model the interaction physics between the robot and external underactuated objects (e.g., a cart or a skateboard). Technically, HAIC implements a \textit{Temporal-Spatial Projection} layer that maps high-dimensional proprioceptive data (IMU, joint torques) to the estimated inertial parameters of the object. By predicting the object's acceleration and the resulting interaction force, the controller can perform \textbf{Proactive Center-of-Mass (CoM) Compensation}, adjusting the robot’s posture before the perturbation destabilizes the system.
+    
+    \item \textbf{Performance in Demonstrations:} 
+    The most striking demo involved the robot \textit{skateboarding}, a task requiring extreme agility and balance. HAIC enabled the robot to sense the skateboard's momentum through its feet encoders and IMU. The control loop frequency operates at the millisecond level, allowing the robot to lean its torso precisely to counteract the centrifugal forces, a feat traditional MPC (Model Predictive Control) struggles to achieve without pre-defined object models.
+\end{itemize}
+
+\subsection{Synthesized Vision: Toward Human-like Autonomy}
+The synergy of these three elements—advanced hardware platforms, VLA-based semantic understanding, and dynamics-aware control—points toward a truly autonomous humanoid. By integrating the logical planning of Green-VLA with the physical precision of HAIC, robots can finally bridge the gap between "understanding a task" and "executing it perfectly." This triad allows the system to listen to human requirements, formulate a rational plan, and accurately perform complex physical actions in real-time, unstructured environments.
+
+\section{Proposed Best Solution}
+Based on the previous analysis about the basic robot hardware evolution and the software control algorithms, I found that they tried to develop advanced solutions in their own research field. However, no single technology alone can enable a robot to truly move and perform tasks like a human. No matter how sophisticated the control logic, without high-precision sensors and powerful computing power, a robot cannot perform precise movements. Similarly, no matter how perfect a robot may be, without advanced algorithms, it cannot adapt to changing environments and instructions.
+\subsection{Architectural Design}
+The optimal solution identified in this review is a \textbf{Hierarchical Embodied AI Framework} that mimics the human neuro-motor system. This architecture strategically decouples high-level semantic reasoning from low-level reactive dynamics to ensure both intelligence and safety.
+
+\begin{enumerate}
+    \item \textbf{High-level Cognitive Layer (The Brain - Green-VLA):} 
+    Utilizing the 5-stage trained Green-VLA, this layer serves as the "Cerebral Cortex." It processes multimodal inputs (vision and natural language) to perform long-horizon task planning. It maps abstract human intent into a sequence of coarse \textit{Action Tokens}, defining "what" the robot should achieve in a global context.
+    
+    \item \textbf{Low-level Execution Layer (The Spinal Cord - HAIC):} 
+    This layer functions as the "Cerebellum," utilizing the HAIC Dynamics-Aware World Model. It acts as a \textbf{Physics-Aware Safety Filter}. By ingesting high-frequency proprioceptive data (IMU, joint encoders), it refines the coarse action tokens from the Cognitive Layer into precise, torque-level commands that respect the instantaneous constraints of gravity, inertia, and contact friction.
+\end{enumerate}
+
+\subsection{Technical Justification: Resolving the Control Frequency Gap}
+The superiority of this hierarchical approach lies in its ability to resolve the \textbf{"Control Frequency Gap,"} a fundamental challenge in robotics:
+
+\begin{itemize}
+    \item \textbf{Asynchronous Multi-rate Control:} In complex environments, semantic reasoning (Green-VLA) involves heavy computational inference, typically limited to a lower frequency ($\sim$10-30Hz). Conversely, maintainig bipedal stability and handling dynamic interactions (HAIC) requires kilohertz-level ($\sim$1kHz) response times. My proposed solution allows these two layers to operate asynchronously: the Cognitive Layer provides the "guidance," while the Execution Layer ensures "physical survival" at microsecond scales.
+    
+    \item \textbf{Semantic-to-Physical Grounding:} Traditional end-to-end models often fail in Out-of-Distribution (OOD) scenarios because they lack physical priors. By embedding HAIC as the execution core, the system can autonomously correct "hallucinated" actions from the VLA model that would otherwise violate dynamical stability (e.g., a planned reach that would cause a tip-over).
+    
+    \item \textbf{Robust Multi-modal Sensor Fusion:} This architecture leverages the full sensor suite compared in Table \ref{tab:unitree_comparison}. It effectively fuses exteroceptive sensors (LiDAR/Cameras) for high-level planning and proprioceptive sensors (Dual Encoders/IMUs) for low-level agile correction.
+\end{itemize}
+\section{Challenges and Future Directions}
+The proposed hierarchical framework, while theoretically superior, faces several critical engineering and theoretical bottlenecks that must be addressed to achieve true autonomy in humanoid robots.
+
+\subsection{Current Challenges}
+\begin{itemize}
+    \item \textbf{High-Dimensional Computational Bottleneck:} 
+    Integrating a 4B-parameter VLA model (Green-VLA) with a kilohertz-rate dynamics model (HAIC) imposes immense pressure on edge computing hardware. Even with platforms like NVIDIA Jetson Orin, maintaining real-time inference latency while managing the heat dissipation and power consumption of the robot remains a significant trade-off between "intelligence" and "operational endurance."
+
+    \item \textbf{Multimodal Latency and Synchronization:} 
+    The "Control Frequency Gap" is not merely a software issue but a sensor synchronization challenge. Asynchronous multi-rate control requires sophisticated temporal alignment. If the semantic action token from the cognitive layer arrives with excessive jitter, it may cause the Execution Layer to trigger false safety overrides, leading to jerky movements or "freezing" in complex interaction scenarios.
+
+    \item \textbf{Sim-to-Real Domain Gap in Dynamics:} 
+    While HAIC utilizes a World Model to predict physics, the gap between simulated physics and real-world friction/contact dynamics persists. Proprioceptive sensors often encounter "out-of-distribution" noise in unstructured environments (e.g., slippery surfaces or soft carpets) that current dynamics models cannot perfectly generalize, potentially leading to stability failure.
+\end{itemize}
+\subsection{Future Possible Directions}
+\begin{itemize}
+    \item \textbf{Enhanced Tactile Intelligence:} 
+    The current perception suite is vision-heavy. Integrating large-area \textbf{electronic skins (e-skin)} with high-bandwidth tactile feedback would allow the Execution Layer to perform "blind manipulation" more effectively. This would enable the robot to perceive texture, slip, and temperature, grounding the high-level semantic instructions of Green-VLA into much finer physical interactions.
+
+    \item \textbf{On-Policy Continuous Adaptation:} 
+    A promising direction is to enable the robot to "learn from failure" in real-time. By utilizing the Execution Layer's feedback on physical inconsistencies, the Cognitive Layer (Green-VLA) could be fine-tuned online to better understand the physical limits of its specific hardware, leading to a self-evolving humanoid system that adapts to its user and environment over time.
+\end{itemize}
+\section{Reflection and Learning}
+\subsection{Key Insights: The Synergy of Intelligence and Physics}
+Through this comprehensive review, I have realized that a successful humanoid robot is not merely a collection of advanced components, but a tightly coupled \textbf{cyber-physical system}. One of the primary insights gained is the role of hardware as the fundamental enabler of intelligence. The transition from the Unitree H1 to the G1 platform illustrates a clear trend: by integrating high-torque-density actuators and multimodal sensor suites, we are effectively expanding the physical "bandwidth" available to control theories. This evolution highlights that the \textbf{"Control Frequency Gap"}—the mismatch between slow cognitive reasoning and fast reactive stability—is a fundamental design bottleneck that can only be resolved through a hierarchical architecture where asynchronous layers coexist.
+
+Furthermore, this study has underscored the indispensable strategic value of high-fidelity virtual environments, such as \textbf{Isaac Gym and MuJoCo}. Robotic experiments in the real world are characterized by prohibitively high costs, primarily due to hardware fragility and data scarcity. Humanoid platforms are highly sophisticated; a single fall during the stochastic "trial-and-error" phase of Reinforcement Learning can cause irreversible structural damage or sensor decalibration. Consequently, simulation acts as a \textbf{"data factory,"} allowing models like Green-VLA to undergo millions of training iterations in an accelerated, risk-free timescale. 
+
+However, I have also learned that despite the power of virtual training, AI must ultimately be grounded in physical laws to be truly autonomous. While high-level VLA models provide the "cognitive sparks" for task planning, they risk hallucinating actions that violate physical feasibility without dynamics-aware filters like HAIC. True embodied intelligence is achieved only when virtual experience is seamlessly bridged with real-world physical priors, ensuring that the robot is not only intelligent in its planning but also graceful and robust in its execution.
+\subsection{Impact on Career Interest: Bridging the Gap}
+This assignment has significantly reshaped my perspective on the future of robotics. By analyzing the implementation of the HAIC world model and Green-VLA's curriculum learning, I am now more convinced than ever that the future lies in \textbf{Embodied AI}. 
+
+Specifically, this review has solidified my ambition to pursue a career focused on \textbf{bridging the gap between large-scale foundation models and real-world robotic hardware}. I am inspired to explore how we can embed "physical common sense" directly into neural architectures to create robots that are not only intelligent in their planning but also graceful and robust in their execution. This CA has provided me with a clear roadmap of the technical challenges—such as latency, sim-to-real transfer, and sensor fusion—that I hope to tackle in my future professional journey as a Research Engineer.
+
+\newpage
+\bibliographystyle{IEEEtran} % 推荐使用 IEEE 标准格式，符合 EE 专业要求
+\bibliography{ref/reference}    % 这里的 reference 对应 reference.bib 文件名
+\end{document}
